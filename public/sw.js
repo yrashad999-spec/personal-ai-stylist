@@ -1,4 +1,4 @@
-const CACHE_NAME = 'personal-ai-stylist-v2';
+const CACHE_NAME = 'personal-ai-stylist-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.pathname.startsWith('/api/')) return;
+  // Let browser / @imgly cache handle large neural model assets separately
+  if (url.hostname.includes('staticimgly.com')) return;
+
   if (url.origin !== self.location.origin) {
     event.respondWith(
       caches.match(request).then(

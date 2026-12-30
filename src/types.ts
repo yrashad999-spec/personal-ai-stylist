@@ -134,6 +134,7 @@ export interface WardrobeItem {
   studioBackdrop?: StudioBackdrop;
   cutoutSensitivity?: number;
   aiStudioEnhanced?: boolean;
+  neuralCutoutDone?: boolean;
   primaryColor: GarmentColor;
   secondaryColors: GarmentColor[];
   cut: GarmentCut;

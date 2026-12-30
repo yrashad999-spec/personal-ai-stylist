@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { CATEGORIES } from '../data/categories';
+import { CATEGORIES, CATEGORY_MAP } from '../data/categories';
+import { extractColorsFromCutoutDataUrl } from '../engine/imageAnalysis';
+import { runNeuralBackgroundRemoval } from '../engine/neuralCutout';
 import { t } from '../i18n/translations';
 import { AppAISettings, CategoryId, Language, ScreenId, Season, StudioBackdrop, WardrobeItem } from '../types';
 import { GarmentCard } from './GarmentCard';
 import { ItemEditModal } from './ItemEditModal';
 import { StudioBackdropPicker } from './StudioBackdropPicker';
-import { Camera, Search } from 'lucide-react';
+import { Camera, Loader2, Search, Sparkles } from 'lucide-react';
 
 interface WardrobeScreenProps {
   lang: Language;
@@ -34,9 +36,74 @@ export const WardrobeScreen: React.FC<WardrobeScreenProps> = ({
   const [selectedCat, setSelectedCat] = useState<'all' | 'pending' | CategoryId>('all');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<WardrobeItem | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchMsg, setBatchMsg] = useState<string | null>(null);
+  const [batchError, setBatchError] = useState<string | null>(null);
   const showCutout = aiSettings.studioBackdrop !== 'original';
 
   const pendingCount = useMemo(() => items.filter((i) => i.needsConfirmation).length, [items]);
+  const legacyItems = useMemo(
+    () => items.filter((i) => !i.neuralCutoutDone && !i.aiStudioEnhanced),
+    [items]
+  );
+
+  const handleReIsolateAll = async () => {
+    const targets = legacyItems.length > 0 ? legacyItems : items;
+    if (targets.length === 0) return;
+    setBatchBusy(true);
+    setBatchError(null);
+    // Switch backdrop to white automatically if currently on 'original' so user sees the clean studio immediately
+    if (aiSettings.studioBackdrop === 'original') {
+      onUpdateAiSettings({ ...aiSettings, studioBackdrop: 'white' });
+    }
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const it = targets[i];
+        setBatchMsg(
+          lang === 'ar'
+            ? `جاري عزل (${i + 1} / ${targets.length}): ${it.nameAr || it.name}...`
+            : `Isolating (${i + 1} / ${targets.length}): ${it.nameEn || it.name}...`
+        );
+        const neural = await runNeuralBackgroundRemoval(it.originalImage, (p) => {
+          setBatchMsg(
+            p.stage === 'downloading_model'
+              ? lang === 'ar'
+                ? `تحميل نموذج العزل الذكي (مرة واحدة)... ${p.percent}%`
+                : `Downloading AI model (one-time)... ${p.percent}%`
+              : lang === 'ar'
+              ? `عزل (${i + 1} / ${targets.length})... ${p.percent}%`
+              : `Isolating (${i + 1} / ${targets.length})... ${p.percent}%`
+          );
+        });
+        const colors = await extractColorsFromCutoutDataUrl(neural.cutoutImage);
+        const meta = CATEGORY_MAP[it.category];
+        onUpdateItem({
+          ...it,
+          cutoutImage: neural.cutoutImage,
+          useCutout: true,
+          neuralCutoutDone: true,
+          primaryColor: colors.primary,
+          secondaryColors: colors.secondary,
+          nameAr: it.nameAr?.includes('—') ? `${colors.primary.nameAr} — ${meta.labelAr}` : it.nameAr,
+          nameEn: it.nameEn?.includes(meta.labelEn) ? `${colors.primary.nameEn} ${meta.labelEn}` : it.nameEn,
+          updatedAt: Date.now(),
+        });
+      }
+      setBatchMsg(
+        lang === 'ar'
+          ? 'تم عزل جميع الصور وتحويلها لصور استوديو احترافية!'
+          : 'All garments isolated onto your clean studio backdrop!'
+      );
+      setTimeout(() => setBatchMsg(null), 3500);
+    } catch {
+      setBatchError(
+        lang === 'ar'
+          ? 'تعذّر تحميل نموذج العزل الذكي الآن — تأكد من اتصال الإنترنت لأول مرة فقط ثم أعد المحاولة.'
+          : 'Could not load the AI cutout model — check internet connectivity for first-time download and retry.'
+      );
+    }
+    setBatchBusy(false);
+  };
 
   const catCounts = useMemo(() => {
     const map = new Map<CategoryId, number>();
@@ -84,6 +151,33 @@ export const WardrobeScreen: React.FC<WardrobeScreenProps> = ({
           </button>
         </div>
       </div>
+
+      {items.length > 0 && (legacyItems.length > 0 || batchBusy || batchMsg || batchError) && (
+        <div className={`notice ${batchError ? 'notice-warn' : 'notice-accent'} col`} style={{ gap: 10 }}>
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <span className="row" style={{ gap: 8 }}>
+              {batchBusy ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} style={{ color: 'var(--accent)' }} />}
+              <span>
+                {batchError ||
+                  batchMsg ||
+                  (lang === 'ar'
+                    ? `لديك ${legacyItems.length} قطعة محفوظة بصورتها القديمة — اضغط لعزل الخلفية فعليًا بالذكاء الاصطناعي ووضعها على استوديو أبيض/بيج نقي (مجانًا بدون API Key).`
+                    : `${legacyItems.length} existing piece(s) still use legacy photos — tap to isolate them cleanly on a seamless white/beige studio backdrop.`)}
+              </span>
+            </span>
+            {legacyItems.length > 0 && (
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => void handleReIsolateAll()}
+                disabled={batchBusy}
+              >
+                {batchBusy ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+                {lang === 'ar' ? 'عزل جميع الصور بالـ AI الآن' : 'AI Isolate All Now'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {items.length > 0 && (
         <>

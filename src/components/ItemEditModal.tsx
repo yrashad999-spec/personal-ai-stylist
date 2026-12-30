@@ -5,7 +5,8 @@ import { STUDIO_BACKDROP_MAP } from '../data/studio';
 import { STYLE_SCHOOLS } from '../data/styles';
 import { generateStudioProductPhoto, isAiVisionConnected } from '../engine/aiService';
 import { mapHexToGarmentColor } from '../engine/colorTheory';
-import { recomputeStudioCutout, renderStudioCardDataUrl } from '../engine/imageAnalysis';
+import { extractColorsFromCutoutDataUrl, recomputeStudioCutout, renderStudioCardDataUrl } from '../engine/imageAnalysis';
+import { runNeuralBackgroundRemoval } from '../engine/neuralCutout';
 import { LABELS, t } from '../i18n/translations';
 import {
   AppAISettings,
@@ -18,7 +19,7 @@ import {
   StyleSchoolId,
   WardrobeItem,
 } from '../types';
-import { Check, Download, Loader2, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Download, Loader2, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 
 interface ItemEditModalProps {
   item: WardrobeItem;
@@ -46,6 +47,7 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
   const [cutoutImage, setCutoutImage] = useState(item.cutoutImage);
   const [sensitivity, setSensitivity] = useState(item.cutoutSensitivity ?? 52);
   const [aiEnhanced, setAiEnhanced] = useState(Boolean(item.aiStudioEnhanced));
+  const [neuralDone, setNeuralDone] = useState(Boolean(item.neuralCutoutDone));
   const [studioBusy, setStudioBusy] = useState(false);
   const [studioMsg, setStudioMsg] = useState<string | null>(null);
   const [colorHex, setColorHex] = useState(item.primaryColor.hex);
@@ -60,6 +62,46 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
 
   const aiConnected = aiSettings ? isAiVisionConnected(aiSettings, serverAiConfigured) : false;
   const activeBackdrop = aiSettings?.studioBackdrop || 'white';
+
+  const handleNeuralIsolate = async () => {
+    setStudioBusy(true);
+    setStudioMsg(
+      lang === 'ar'
+        ? 'جاري عزل القطعة بالذكاء الاصطناعي...'
+        : 'Isolating garment with AI...'
+    );
+    try {
+      const neural = await runNeuralBackgroundRemoval(item.originalImage, (p) => {
+        setStudioMsg(
+          p.stage === 'downloading_model'
+            ? lang === 'ar'
+              ? `تحميل نموذج العزل الذكي (مرة واحدة فقط)... ${p.percent}%`
+              : `Downloading AI model (one-time)... ${p.percent}%`
+            : lang === 'ar'
+            ? `عزل القطعة من الخلفية... ${p.percent}%`
+            : `Isolating garment... ${p.percent}%`
+        );
+      });
+      const colors = await extractColorsFromCutoutDataUrl(neural.cutoutImage);
+      setCutoutImage(neural.cutoutImage);
+      setColorHex(colors.primary.hex);
+      setUseCutout(true);
+      setNeuralDone(true);
+      setAiEnhanced(false);
+      setStudioMsg(
+        lang === 'ar'
+          ? 'تم عزل الخلفية بنجاح! اضغط «حفظ التغييرات» لتثبيتها في دولابك.'
+          : 'Background cleanly removed! Tap "Save Changes" to persist.'
+      );
+    } catch {
+      setStudioMsg(
+        lang === 'ar'
+          ? 'تعذّر تحميل نموذج العزل — تأكد من اتصال الإنترنت لأول مرة فقط.'
+          : 'Could not load AI cutout model — check internet for first-time download.'
+      );
+    }
+    setStudioBusy(false);
+  };
 
   const handleTuneSensitivity = async (val: number) => {
     setSensitivity(val);
@@ -93,8 +135,8 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
       setStudioMsg(
         e?.message === 'NO_API_KEY'
           ? lang === 'ar'
-            ? 'للتصوير الاحترافي التلقائي بالذكاء الاصطناعي (لإزالة الكرمشة واليدين والأسرّة بالكامل)، أضف مفتاح Gemini API في الإعدادات. ويمكنك الآن تعديل مؤشر قوة العزل بالأسفل فورًا.'
-            : 'For AI ghost-mannequin studio re-photography, add your Gemini API key in Settings. Meanwhile, tune the cutout strength slider below.'
+            ? 'للتصوير الاحترافي التلقائي بالذكاء الاصطناعي (إزالة أي كرمشة أو يد)، أضف مفتاح Gemini API في الإعدادات. أو استخدم زر «عزل الخلفية بالـ AI (مجانًا)» بدون مفتاح.'
+            : 'For Gemini ghost-mannequin studio re-photography, add an API key in Settings. Or use "Free AI Cutout" with zero key.'
           : e?.message || 'Studio AI error'
       );
     }
@@ -137,6 +179,7 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
       cutoutImage,
       cutoutSensitivity: sensitivity,
       aiStudioEnhanced: aiEnhanced,
+      neuralCutoutDone: neuralDone,
       primaryColor,
       cut,
       pattern,
@@ -178,7 +221,7 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
             />
           </div>
 
-          <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div className="row-wrap" style={{ justifyContent: 'space-between', gap: 8 }}>
             <div className="season-seg">
               <button className={useCutout ? 'active' : ''} onClick={() => setUseCutout(true)}>
                 {lang === 'ar' ? 'استوديو معزول' : 'Studio Cutout'}
@@ -187,27 +230,36 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
                 {tr.originalImg}
               </button>
             </div>
-            <div className="row">
-              <button className="btn btn-secondary btn-sm" onClick={handleDownloadStudio}>
-                <Download size={13} />
-                {lang === 'ar' ? 'حفظ صورة استوديو' : 'Save Studio JPG'}
-              </button>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={handleAiStudio}
-                disabled={studioBusy}
-              >
-                {studioBusy ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
-                {lang === 'ar' ? 'تصوير استوديو AI' : 'AI Studio'}
-              </button>
-            </div>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => void handleNeuralIsolate()}
+              disabled={studioBusy}
+            >
+              {studioBusy ? <Loader2 size={13} className="spin" /> : <Wand2 size={13} />}
+              {lang === 'ar' ? 'عزل الخلفية بالـ AI (مجانًا)' : 'Free AI Cutout'}
+            </button>
           </div>
 
-          {useCutout && !aiEnhanced && (
+          <div className="row-wrap" style={{ gap: 8 }}>
+            <button className="btn btn-secondary btn-sm" onClick={handleDownloadStudio}>
+              <Download size={13} />
+              {lang === 'ar' ? 'حفظ صورة استوديو' : 'Save Studio JPG'}
+            </button>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={handleAiStudio}
+              disabled={studioBusy}
+            >
+              {studioBusy ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+              {lang === 'ar' ? 'تصوير استوديو Gemini' : 'Gemini Studio Photo'}
+            </button>
+          </div>
+
+          {useCutout && !aiEnhanced && !neuralDone && (
             <div className="field">
               <div className="row-between">
                 <label className="field-label">
-                  {lang === 'ar' ? 'قوة عزل الخلفية (اسحب لضبط الحواف)' : 'Cutout Strength'}
+                  {lang === 'ar' ? 'قوة العزل اليدوي (للخلفيات البسيطة)' : 'Manual Cutout Strength'}
                 </label>
                 <span className="subtle">{sensitivity}%</span>
               </div>
@@ -223,11 +275,11 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
           )}
 
           {studioMsg && <div className="notice notice-accent">{studioMsg}</div>}
-          {!aiConnected && (
+          {!aiConnected && !neuralDone && (
             <span className="subtle">
               {lang === 'ar'
-                ? 'لتحسين عزل الصور الصعبة (مثل الملابس على سرير أو ممسوكة باليد)، اضبط مؤشر قوة العزل أو أضف مفتاح Gemini API في الإعدادات.'
-                : 'Adjust the cutout slider for tricky backgrounds, or add a Gemini API key in Settings for full AI studio re-photography.'}
+                ? 'اضغط «عزل الخلفية بالـ AI (مجانًا)» لفصل القطعة من أي سرير أو أرض أو يد تلقائيًا داخل هاتفك بدون مفتاح API.'
+                : 'Tap "Free AI Cutout" to isolate the garment from any bed, floor, or hand locally with zero API key.'}
             </span>
           )}
 

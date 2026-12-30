@@ -23,9 +23,10 @@ export const GarmentCard: React.FC<GarmentCardProps> = ({
 }) => {
   const tr = t(lang);
   const cat = CATEGORY_MAP[item.category];
-  const imgSrc = showCutout && item.useCutout ? item.cutoutImage : item.originalImage;
+  const hasCutout = Boolean(item.cutoutImage);
+  const imgSrc = showCutout && hasCutout ? item.cutoutImage : item.originalImage;
   const title = lang === 'ar' ? item.nameAr || item.name : item.nameEn || item.name;
-  const isOriginal = !(showCutout && item.useCutout);
+  const isOriginal = !(showCutout && hasCutout);
 
   return (
     <div

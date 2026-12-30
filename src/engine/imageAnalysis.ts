@@ -32,6 +32,7 @@ export interface AnalyzedDraft {
   cutoutSensitivity: number;
   bgRemovedOk: boolean;
   aiStudioEnhanced?: boolean;
+  neuralCutoutDone?: boolean;
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -481,6 +482,20 @@ export async function renderStudioCardDataUrl(
 
   ctx.drawImage(img, dx, dy, dw, dh);
   return canvas.toDataURL('image/jpeg', 0.92);
+}
+
+/** Extract garment primary & secondary colors strictly from opaque pixels of a transparent PNG cutout */
+export async function extractColorsFromCutoutDataUrl(
+  cutoutDataUrl: string
+): Promise<{ primary: GarmentColor; secondary: GarmentColor[]; patternVariance: number }> {
+  const { canvas, width, height } = await resizeImageDataUrl(cutoutDataUrl, 240);
+  const ctx = canvas.getContext('2d')!;
+  const px = ctx.getImageData(0, 0, width, height).data;
+  const fgMask = new Uint8Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    fgMask[i] = px[i * 4 + 3] >= 128 ? 1 : 0;
+  }
+  return extractGarmentColors(canvas, fgMask, width, height);
 }
 
 /** Real K-means dominant & secondary color extraction strictly from foreground pixels */
