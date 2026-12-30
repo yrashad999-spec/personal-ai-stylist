@@ -1,0 +1,101 @@
+/* Personal AI Stylist — Luxury Menswear Design Tokens */
+:root {
+  --font-ar: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+  --font-ar-display: 'Amiri', 'Cairo', Georgia, serif;
+  --font-en: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-en-display: 'Cormorant Garamond', Georgia, serif;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 220ms;
+
+  --nav-h: 64px;
+  --bottom-nav-h: 68px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+/* Dark Theme — Midnight Savile */
+[data-theme='dark'] {
+  --bg: #0f0e0d;
+  --bg-subtle: #141311;
+  --surface: #181715;
+  --surface-2: #211f1c;
+  --surface-3: #2a2723;
+  --garment-stage: #1f1d1a;
+  --garment-stage-light: #e9e4dc;
+
+  --text: #f4efe6;
+  --text-secondary: #b5ab9d;
+  --text-muted: #7f776c;
+
+  --accent: #c5a276;
+  --accent-hover: #d6b58a;
+  --accent-soft: rgba(197, 162, 118, 0.14);
+  --accent-ink: #11100e;
+
+  --border: rgba(244, 239, 230, 0.09);
+  --border-strong: rgba(244, 239, 230, 0.17);
+
+  --ok: #79a88b;
+  --ok-soft: rgba(121, 168, 139, 0.14);
+  --warn: #d4a46a;
+  --warn-soft: rgba(212, 164, 106, 0.15);
+  --danger: #c7766e;
+  --danger-soft: rgba(199, 118, 110, 0.15);
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.62);
+  --glass: rgba(18, 17, 15, 0.84);
+}
+
+/* Light Theme — Atelier Linen */
+[data-theme='light'] {
+  --bg: #f8f5f0;
+  --bg-subtle: #f1ede6;
+  --surface: #ffffff;
+  --surface-2: #f3efe9;
+  --surface-3: #e8e2d8;
+  --garment-stage: #f2eee8;
+  --garment-stage-light: #f2eee8;
+
+  --text: #181614;
+  --text-secondary: #5a544b;
+  --text-muted: #8a8277;
+
+  --accent: #8e6d45;
+  --accent-hover: #765836;
+  --accent-soft: rgba(142, 109, 69, 0.11);
+  --accent-ink: #faf8f4;
+
+  --border: rgba(24, 22, 20, 0.09);
+  --border-strong: rgba(24, 22, 20, 0.16);
+
+  --ok: #3a7554;
+  --ok-soft: rgba(58, 117, 84, 0.11);
+  --warn: #a66f28;
+  --warn-soft: rgba(166, 111, 40, 0.12);
+  --danger: #a6463d;
+  --danger-soft: rgba(166, 70, 61, 0.11);
+
+  --shadow-sm: 0 2px 8px rgba(24, 22, 20, 0.05);
+  --shadow-md: 0 10px 28px rgba(24, 22, 20, 0.08);
+  --shadow-lg: 0 20px 50px rgba(24, 22, 20, 0.13);
+  --glass: rgba(248, 245, 240, 0.88);
+}
+
+html[lang='ar'] {
+  --font-body: var(--font-ar);
+  --font-display: var(--font-ar-display);
+}
+html[lang='en'] {
+  --font-body: var(--font-en);
+  --font-display: var(--font-en-display);
+}

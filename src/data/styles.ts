@@ -1,0 +1,178 @@
+import { GarmentFabric, StyleSchoolId } from '../types';
+
+export interface StyleSchoolMeta {
+  id: StyleSchoolId;
+  labelAr: string;
+  labelEn: string;
+  taglineAr: string;
+  taglineEn: string;
+  formalityRange: [number, number];
+  preferredFabrics: GarmentFabric[];
+  preferTonal: boolean;
+  preferNeutral: boolean;
+  maxBrightColors: number;
+  allowPrintedPatterns: boolean;
+}
+
+export const STYLE_SCHOOLS: StyleSchoolMeta[] = [
+  {
+    id: 'old_money',
+    labelAr: 'أولد ماني (Old Money)',
+    labelEn: 'Old Money',
+    taglineAr: 'فخامة كلاسيكية متوارثة بدون شعارات',
+    taglineEn: 'Timeless heritage elegance without loud logos',
+    formalityRange: [3, 4],
+    preferredFabrics: ['cashmere', 'wool', 'linen', 'cotton', 'suede', 'leather'],
+    preferTonal: true,
+    preferNeutral: true,
+    maxBrightColors: 1,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'quiet_luxury',
+    labelAr: 'الفخامة الهادئة (Quiet Luxury)',
+    labelEn: 'Quiet Luxury',
+    taglineAr: 'خامات استثنائية، قصات نظيفة، ألوان صامتة',
+    taglineEn: 'Impeccable fabrics, pure cuts, muted tones',
+    formalityRange: [3, 4],
+    preferredFabrics: ['cashmere', 'wool', 'silk', 'linen', 'suede'],
+    preferTonal: true,
+    preferNeutral: true,
+    maxBrightColors: 0,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'smart_casual',
+    labelAr: 'سمارت كاجوال',
+    labelEn: 'Smart Casual',
+    taglineAr: 'التوازن الذكي بين الأناقة والراحة اليومية',
+    taglineEn: 'Effortless bridge between polish and ease',
+    formalityRange: [2, 3],
+    preferredFabrics: ['cotton', 'linen', 'wool', 'denim', 'suede', 'leather'],
+    preferTonal: false,
+    preferNeutral: true,
+    maxBrightColors: 1,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'business_casual',
+    labelAr: 'بيزنس كاجوال',
+    labelEn: 'Business Casual',
+    taglineAr: 'حضور مهني راقٍ دون رسمية البدلة الكاملة',
+    taglineEn: 'Modern executive sharpness without full suiting',
+    formalityRange: [3, 4],
+    preferredFabrics: ['wool', 'cotton', 'leather', 'suede'],
+    preferTonal: false,
+    preferNeutral: true,
+    maxBrightColors: 1,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'classic_menswear',
+    labelAr: 'كلاسيك رجالي',
+    labelEn: 'Classic Menswear',
+    taglineAr: 'قواعد الخياطة الخالدة والأبعاد المتوازنة',
+    taglineEn: 'Enduring sartorial rules and balanced proportions',
+    formalityRange: [3, 5],
+    preferredFabrics: ['wool', 'cotton', 'silk', 'leather', 'cashmere'],
+    preferTonal: false,
+    preferNeutral: true,
+    maxBrightColors: 1,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'italian_style',
+    labelAr: 'الستايل الإيطالي',
+    labelEn: 'Italian Style',
+    taglineAr: 'عفوية متقنة (Sprezzatura) وخامات حية',
+    taglineEn: 'Studied nonchalance with tactile richness',
+    formalityRange: [2, 4],
+    preferredFabrics: ['linen', 'silk', 'suede', 'wool', 'cashmere', 'cotton'],
+    preferTonal: true,
+    preferNeutral: false,
+    maxBrightColors: 2,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'minimalist',
+    labelAr: 'مينيماليست',
+    labelEn: 'Minimalist',
+    taglineAr: 'خطوط حادة، ألوان محايدة، صفر تعقيد',
+    taglineEn: 'Clean geometry, neutral palette, zero clutter',
+    formalityRange: [2, 4],
+    preferredFabrics: ['cotton', 'wool', 'leather', 'polyester'],
+    preferTonal: true,
+    preferNeutral: true,
+    maxBrightColors: 0,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'streetwear',
+    labelAr: 'ستريت وير',
+    labelEn: 'Streetwear',
+    taglineAr: 'قصات واسعة، طبقات جريئة، طاقة حضرية',
+    taglineEn: 'Relaxed silhouettes, bold layering, urban edge',
+    formalityRange: [1, 2],
+    preferredFabrics: ['fleece', 'cotton', 'denim', 'leather', 'polyester'],
+    preferTonal: false,
+    preferNeutral: false,
+    maxBrightColors: 2,
+    allowPrintedPatterns: true,
+  },
+  {
+    id: 'formal',
+    labelAr: 'رسمي (Formal)',
+    labelEn: 'Formal',
+    taglineAr: 'حضور مهيب للمناسبات والاجتماعات الكبرى',
+    taglineEn: 'Elevated tailoring for events and ceremony',
+    formalityRange: [4, 5],
+    preferredFabrics: ['wool', 'silk', 'cotton', 'leather'],
+    preferTonal: false,
+    preferNeutral: true,
+    maxBrightColors: 0,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'casual',
+    labelAr: 'كاجوال أنيق',
+    labelEn: 'Casual',
+    taglineAr: 'بساطة مريحة ومظهر مرتب طوال اليوم',
+    taglineEn: 'Relaxed comfort elevated with clean fit',
+    formalityRange: [1, 2],
+    preferredFabrics: ['cotton', 'denim', 'linen', 'fleece'],
+    preferTonal: false,
+    preferNeutral: true,
+    maxBrightColors: 2,
+    allowPrintedPatterns: true,
+  },
+  {
+    id: 'scandinavian',
+    labelAr: 'اسكندنافي',
+    labelEn: 'Scandinavian Style',
+    taglineAr: 'طبقات وظيفية باردة وألوان ضبابية هادئة',
+    taglineEn: 'Functional layering in serene northern tones',
+    formalityRange: [2, 3],
+    preferredFabrics: ['wool', 'cotton', 'cashmere', 'leather', 'denim'],
+    preferTonal: true,
+    preferNeutral: true,
+    maxBrightColors: 0,
+    allowPrintedPatterns: false,
+  },
+  {
+    id: 'european',
+    labelAr: 'أوروبي معاصر',
+    labelEn: 'European Menswear',
+    taglineAr: 'تناسق رشيق بين باريس وميلانو ولندن',
+    taglineEn: 'Tailored harmony inspired by Paris, Milan & London',
+    formalityRange: [2, 4],
+    preferredFabrics: ['wool', 'cotton', 'linen', 'suede', 'leather', 'denim'],
+    preferTonal: false,
+    preferNeutral: true,
+    maxBrightColors: 1,
+    allowPrintedPatterns: false,
+  },
+];
+
+export const STYLE_MAP: Record<StyleSchoolId, StyleSchoolMeta> = Object.fromEntries(
+  STYLE_SCHOOLS.map((s) => [s.id, s])
+) as Record<StyleSchoolId, StyleSchoolMeta>;
