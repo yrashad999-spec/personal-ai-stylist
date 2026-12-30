@@ -1,7 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { CATEGORIES, CATEGORY_MAP } from '../data/categories';
-import { enhanceDraftWithGeminiVision, isAiVisionConnected } from '../engine/aiService';
-import { AnalyzedDraft, analyzeImageOnDevice, hammingDistanceHex } from '../engine/imageAnalysis';
+import { STUDIO_BACKDROP_MAP } from '../data/studio';
+import {
+  enhanceDraftWithGeminiVision,
+  generateStudioProductPhoto,
+  isAiVisionConnected,
+} from '../engine/aiService';
+import {
+  AnalyzedDraft,
+  analyzeImageOnDevice,
+  hammingDistanceHex,
+  recomputeStudioCutout,
+} from '../engine/imageAnalysis';
 import { LABELS, t } from '../i18n/translations';
 import {
   AppAISettings,
@@ -10,14 +20,18 @@ import {
   GarmentPattern,
   ItemSeason,
   Language,
+  StudioBackdrop,
   WardrobeItem,
 } from '../types';
+import { StudioBackdropPicker } from './StudioBackdropPicker';
 import { AlertTriangle, Camera, Check, Loader2, Sparkles, Trash2, Upload } from 'lucide-react';
 
 interface DraftQueueItem extends AnalyzedDraft {
   tempId: string;
   duplicateOf?: WardrobeItem;
   useCutout: boolean;
+  studioBusy?: boolean;
+  studioNotice?: string;
   error?: string;
 }
 
@@ -27,6 +41,7 @@ interface AddClothesScreenProps {
   existingItems: WardrobeItem[];
   aiSettings: AppAISettings;
   serverAiConfigured: boolean;
+  onUpdateAiSettings: (s: AppAISettings) => void;
   onSaveBatch: (newItems: WardrobeItem[]) => Promise<void>;
   onDoneNavigate: () => void;
 }
@@ -37,6 +52,7 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
   existingItems,
   aiSettings,
   serverAiConfigured,
+  onUpdateAiSettings,
   onSaveBatch,
   onDoneNavigate,
 }) => {
@@ -51,6 +67,8 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const aiConnected = isAiVisionConnected(aiSettings, serverAiConfigured);
+  const activeBackdrop: StudioBackdrop =
+    aiSettings.studioBackdrop === 'original' ? 'white' : aiSettings.studioBackdrop || 'white';
 
   const processFiles = async (files: FileList | File[]) => {
     const arr = Array.from(files).filter((f) => f.type.startsWith('image/'));
@@ -71,7 +89,7 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
     for (let idx = 0; idx < arr.length; idx++) {
       const file = arr[idx];
       try {
-        let draft = await analyzeImageOnDevice(file, aiSettings.autoRemoveBg);
+        let draft = await analyzeImageOnDevice(file, aiSettings.autoRemoveBg, 52);
         let duplicateOf: WardrobeItem | undefined;
         if (aiSettings.autoDetectDuplicates) {
           for (const prev of seenHashes) {
@@ -85,7 +103,20 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
           try {
             draft = await enhanceDraftWithGeminiVision(draft, aiSettings, serverAiConfigured, lang);
           } catch {
-            // Gracefully keep on-device analysis and remain transparent
+            // Gracefully keep on-device analysis
+          }
+        }
+        if (aiConnected && aiSettings.autoAiStudio && !duplicateOf) {
+          try {
+            const studioImg = await generateStudioProductPhoto(
+              draft.originalImage,
+              activeBackdrop,
+              aiSettings,
+              serverAiConfigured
+            );
+            draft = { ...draft, cutoutImage: studioImg, bgRemovedOk: true, aiStudioEnhanced: true };
+          } catch {
+            // Fallback cleanly to on-device studio cutout
           }
         }
         newDrafts.push({
@@ -94,7 +125,7 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
           duplicateOf,
           useCutout: aiSettings.autoRemoveBg,
         });
-      } catch (e) {
+      } catch {
         setErrorBanner(
           lang === 'ar'
             ? `تعذّر معالجة الصورة ${file.name}. جرّب صورة أخرى.`
@@ -116,6 +147,49 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
     setQueue((prev) => prev.filter((q) => q.tempId !== tempId));
   };
 
+  const handleTuneDraftCutout = async (d: DraftQueueItem, sens: number) => {
+    updateDraft(d.tempId, { cutoutSensitivity: sens, aiStudioEnhanced: false, useCutout: true });
+    const res = await recomputeStudioCutout(d.originalImage, sens);
+    updateDraft(d.tempId, {
+      cutoutImage: res.cutoutImage,
+      bgRemovedOk: res.bgRemovedOk,
+      studioNotice: undefined,
+    });
+  };
+
+  const handleAiStudioDraft = async (d: DraftQueueItem) => {
+    updateDraft(d.tempId, { studioBusy: true, studioNotice: undefined });
+    try {
+      const studioImg = await generateStudioProductPhoto(
+        d.originalImage,
+        activeBackdrop,
+        aiSettings,
+        serverAiConfigured
+      );
+      updateDraft(d.tempId, {
+        cutoutImage: studioImg,
+        useCutout: true,
+        bgRemovedOk: true,
+        aiStudioEnhanced: true,
+        studioBusy: false,
+        studioNotice:
+          lang === 'ar'
+            ? 'تم إعادة تصوير القطعة كصورة استوديو احترافية!'
+            : 'Re-photographed on clean studio backdrop!',
+      });
+    } catch (e: any) {
+      updateDraft(d.tempId, {
+        studioBusy: false,
+        studioNotice:
+          e?.message === 'NO_API_KEY'
+            ? lang === 'ar'
+              ? 'للتصوير الاحترافي التلقائي بالذكاء الاصطناعي (إزالة أي سرير أو يد أو كرمشة تمامًا)، أضف مفتاح Gemini API في الإعدادات. ويمكنك الآن تعديل مؤشر قوة العزل بالأسفل.'
+              : 'For AI studio re-photography (removing hands, beds, creases), add a Gemini API key in Settings. Or adjust the cutout strength slider below.'
+            : e?.message || 'Studio AI error',
+      });
+    }
+  };
+
   const toWardrobeItem = (d: DraftQueueItem): WardrobeItem => {
     const meta = CATEGORY_MAP[d.category];
     return {
@@ -129,6 +203,9 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
       originalImage: d.originalImage,
       cutoutImage: d.cutoutImage,
       useCutout: d.useCutout,
+      studioBackdrop: activeBackdrop,
+      cutoutSensitivity: d.cutoutSensitivity,
+      aiStudioEnhanced: d.aiStudioEnhanced,
       primaryColor: d.primaryColor,
       secondaryColors: d.secondaryColors,
       cut: d.cut,
@@ -183,6 +260,17 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
         </span>
       </div>
 
+      <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <span className="field-label" style={{ fontSize: '0.84rem' }}>
+          {lang === 'ar' ? 'اختر لون خلفية الاستوديو للقطع المعزولة:' : 'Studio backdrop for isolated garments:'}
+        </span>
+        <StudioBackdropPicker
+          value={activeBackdrop}
+          lang={lang}
+          onChange={(studioBackdrop) => onUpdateAiSettings({ ...aiSettings, studioBackdrop })}
+        />
+      </div>
+
       <div
         className={`dropzone ${dragOver ? 'drag-over' : ''}`}
         onDragOver={(e) => {
@@ -200,13 +288,13 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
         <div>
           <h3 style={{ fontSize: '1.08rem' }}>
             {lang === 'ar'
-              ? 'ارفع صور ملابسك دفعة واحدة أو صوّرها بالكاميرا'
-              : 'Batch-upload your garments or capture directly with camera'}
+              ? 'ارفع صور ملابسك — سنعزلها لك على خلفية بيضاء أو بيج احترافية'
+              : 'Upload your garments — isolated cleanly on seamless white or beige'}
           </h3>
           <p className="muted" style={{ marginTop: 4 }}>
             {lang === 'ar'
-              ? 'سيقوم التطبيق بإزالة الخلفية، واستخراج الألوان الأساسية والثانوية، وكشف المكرر تلقائيًا.'
-              : 'Automatically removes backgrounds, extracts dominant colors, and flags duplicate photos.'}
+              ? 'يعزل التطبيق القطعة مع ظل استوديو ناعم، ويستخرج الألوان الأساسية، ويكشف المكرر تلقائيًا.'
+              : 'Isolates each garment with soft studio shadow, extracts dominant colors, and flags duplicates.'}
           </p>
         </div>
 
@@ -299,24 +387,29 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
                     <div
                       className="garment-media"
                       style={{
-                        aspectRatio: '4 / 3',
+                        aspectRatio: '4 / 4',
                         borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--border)',
+                        border: '1px solid var(--studio-border)',
+                        background: d.useCutout && !d.aiStudioEnhanced ? STUDIO_BACKDROP_MAP[activeBackdrop].hex : undefined,
                       }}
                     >
-                      <img src={d.useCutout ? d.cutoutImage : d.originalImage} alt={d.nameEn} />
+                      <img
+                        src={d.useCutout ? d.cutoutImage : d.originalImage}
+                        alt={d.nameEn}
+                        style={d.aiStudioEnhanced ? { filter: 'none' } : undefined}
+                      />
                       <span
                         className="garment-color-dot"
                         style={{ background: d.primaryColor.hex }}
                       />
                     </div>
-                    <div className="row-between">
+                    <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
                       <div className="season-seg">
                         <button
                           className={d.useCutout ? 'active' : ''}
                           onClick={() => updateDraft(d.tempId, { useCutout: true })}
                         >
-                          {tr.cutoutImg}
+                          {lang === 'ar' ? 'استوديو معزول' : 'Studio'}
                         </button>
                         <button
                           className={!d.useCutout ? 'active' : ''}
@@ -325,11 +418,49 @@ export const AddClothesScreen: React.FC<AddClothesScreenProps> = ({
                           {tr.originalImg}
                         </button>
                       </div>
-                      <span className="badge">
-                        {d.analysisSource === 'on-device' ? tr.onDeviceEngine : 'Gemini Vision'} ·{' '}
-                        {Math.round(d.confidence * 100)}%
-                      </span>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => void handleAiStudioDraft(d)}
+                        disabled={d.studioBusy}
+                      >
+                        {d.studioBusy ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                        {lang === 'ar' ? 'تصوير استوديو AI' : 'AI Studio'}
+                      </button>
                     </div>
+
+                    {d.useCutout && !d.aiStudioEnhanced && (
+                      <div className="field">
+                        <div className="row-between">
+                          <label className="subtle">
+                            {lang === 'ar' ? 'قوة عزل الخلفية' : 'Cutout Strength'}
+                          </label>
+                          <span className="subtle">{d.cutoutSensitivity}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={15}
+                          max={90}
+                          value={d.cutoutSensitivity}
+                          onChange={(e) => void handleTuneDraftCutout(d, Number(e.target.value))}
+                          style={{ accentColor: 'var(--accent)' }}
+                        />
+                      </div>
+                    )}
+
+                    {d.studioNotice && <div className="notice notice-accent">{d.studioNotice}</div>}
+                    <span className="subtle">
+                      {d.aiStudioEnhanced
+                        ? lang === 'ar'
+                          ? 'صورة استوديو معاد تصويرها بالذكاء الاصطناعي'
+                          : 'AI Studio re-photographed'
+                        : d.bgRemovedOk
+                        ? lang === 'ar'
+                          ? 'تم عزل الخلفية محليًا على الاستوديو بنجاح'
+                          : 'Isolated cleanly on studio backdrop'
+                        : lang === 'ar'
+                        ? 'الخلفية مزدحمة قليلًا — حرّك مؤشر قوة العزل أو جرّب تصوير استوديو AI'
+                        : 'Busy background — tune cutout slider or try AI Studio'}
+                    </span>
                   </div>
 
                   <div className="col" style={{ gap: 10 }}>

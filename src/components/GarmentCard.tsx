@@ -45,6 +45,7 @@ export const GarmentCard: React.FC<GarmentCardProps> = ({
           alt={title}
           loading="lazy"
           className={isOriginal ? 'cover' : ''}
+          style={item.aiStudioEnhanced && !isOriginal ? { filter: 'none' } : undefined}
         />
         {item.needsConfirmation && (
           <span className="badge badge-warn garment-tag-top">

@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { CATEGORIES, CATEGORY_MAP } from '../data/categories';
 import { MENSWEAR_COLORS } from '../data/colors';
+import { STUDIO_BACKDROP_MAP } from '../data/studio';
 import { STYLE_SCHOOLS } from '../data/styles';
-import { LABELS, t } from '../i18n/translations';
+import { generateStudioProductPhoto, isAiVisionConnected } from '../engine/aiService';
 import { mapHexToGarmentColor } from '../engine/colorTheory';
+import { recomputeStudioCutout, renderStudioCardDataUrl } from '../engine/imageAnalysis';
+import { LABELS, t } from '../i18n/translations';
 import {
+  AppAISettings,
   CategoryId,
   GarmentCut,
   GarmentFabric,
@@ -14,11 +18,13 @@ import {
   StyleSchoolId,
   WardrobeItem,
 } from '../types';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, Download, Loader2, Sparkles, Trash2, X } from 'lucide-react';
 
 interface ItemEditModalProps {
   item: WardrobeItem;
   lang: Language;
+  aiSettings?: AppAISettings;
+  serverAiConfigured?: boolean;
   onClose: () => void;
   onSave: (updated: WardrobeItem) => void;
   onDelete: (itemId: string) => void;
@@ -27,6 +33,8 @@ interface ItemEditModalProps {
 export const ItemEditModal: React.FC<ItemEditModalProps> = ({
   item,
   lang,
+  aiSettings,
+  serverAiConfigured = false,
   onClose,
   onSave,
   onDelete,
@@ -35,6 +43,11 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
   const [name, setName] = useState(lang === 'ar' ? item.nameAr || item.name : item.nameEn || item.name);
   const [category, setCategory] = useState<CategoryId>(item.category);
   const [useCutout, setUseCutout] = useState(item.useCutout);
+  const [cutoutImage, setCutoutImage] = useState(item.cutoutImage);
+  const [sensitivity, setSensitivity] = useState(item.cutoutSensitivity ?? 52);
+  const [aiEnhanced, setAiEnhanced] = useState(Boolean(item.aiStudioEnhanced));
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [studioMsg, setStudioMsg] = useState<string | null>(null);
   const [colorHex, setColorHex] = useState(item.primaryColor.hex);
   const [cut, setCut] = useState<GarmentCut>(item.cut);
   const [pattern, setPattern] = useState<GarmentPattern>(item.pattern);
@@ -44,6 +57,67 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
   const [styles, setStyles] = useState<StyleSchoolId[]>(item.styles);
   const [notes, setNotes] = useState(item.notes || '');
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const aiConnected = aiSettings ? isAiVisionConnected(aiSettings, serverAiConfigured) : false;
+  const activeBackdrop = aiSettings?.studioBackdrop || 'white';
+
+  const handleTuneSensitivity = async (val: number) => {
+    setSensitivity(val);
+    setAiEnhanced(false);
+    setUseCutout(true);
+    setStudioMsg(null);
+    const res = await recomputeStudioCutout(item.originalImage, val);
+    setCutoutImage(res.cutoutImage);
+  };
+
+  const handleAiStudio = async () => {
+    if (!aiSettings) return;
+    setStudioBusy(true);
+    setStudioMsg(null);
+    try {
+      const studioImg = await generateStudioProductPhoto(
+        item.originalImage,
+        activeBackdrop,
+        aiSettings,
+        serverAiConfigured
+      );
+      setCutoutImage(studioImg);
+      setUseCutout(true);
+      setAiEnhanced(true);
+      setStudioMsg(
+        lang === 'ar'
+          ? 'تم إعادة تصوير القطعة كصورة استوديو احترافية!'
+          : 'Garment re-photographed on a clean studio backdrop!'
+      );
+    } catch (e: any) {
+      setStudioMsg(
+        e?.message === 'NO_API_KEY'
+          ? lang === 'ar'
+            ? 'للتصوير الاحترافي التلقائي بالذكاء الاصطناعي (لإزالة الكرمشة واليدين والأسرّة بالكامل)، أضف مفتاح Gemini API في الإعدادات. ويمكنك الآن تعديل مؤشر قوة العزل بالأسفل فورًا.'
+            : 'For AI ghost-mannequin studio re-photography, add your Gemini API key in Settings. Meanwhile, tune the cutout strength slider below.'
+          : e?.message || 'Studio AI error'
+      );
+    }
+    setStudioBusy(false);
+  };
+
+  const handleDownloadStudio = async () => {
+    const bHex =
+      activeBackdrop === 'beige'
+        ? '#EDE5D8'
+        : activeBackdrop === 'ivory'
+        ? '#F6F2EA'
+        : '#FFFFFF';
+    const dataUrl = await renderStudioCardDataUrl(
+      useCutout ? cutoutImage : item.originalImage,
+      bHex,
+      aiSettings?.studioShadow !== false && !aiEnhanced
+    );
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `${(item.nameEn || item.category).replace(/\s+/g, '-').toLowerCase()}-studio.jpg`;
+    a.click();
+  };
 
   const toggleStyle = (s: StyleSchoolId) => {
     setStyles((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
@@ -60,6 +134,9 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
       category,
       slot,
       useCutout,
+      cutoutImage,
+      cutoutSensitivity: sensitivity,
+      aiStudioEnhanced: aiEnhanced,
       primaryColor,
       cut,
       pattern,
@@ -87,24 +164,72 @@ export const ItemEditModal: React.FC<ItemEditModalProps> = ({
         <div className="col">
           <div
             className="garment-media"
-            style={{ aspectRatio: '16 / 10', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}
+            style={{
+              aspectRatio: '4 / 4',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--studio-border)',
+              background: useCutout && !aiEnhanced ? STUDIO_BACKDROP_MAP[activeBackdrop === 'original' ? 'white' : activeBackdrop].hex : undefined,
+            }}
           >
-            <img src={useCutout ? item.cutoutImage : item.originalImage} alt={name} />
+            <img
+              src={useCutout ? cutoutImage : item.originalImage}
+              alt={name}
+              style={aiEnhanced ? { filter: 'none' } : undefined}
+            />
           </div>
 
-          <div className="row-between">
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div className="season-seg">
               <button className={useCutout ? 'active' : ''} onClick={() => setUseCutout(true)}>
-                {tr.cutoutImg}
+                {lang === 'ar' ? 'استوديو معزول' : 'Studio Cutout'}
               </button>
               <button className={!useCutout ? 'active' : ''} onClick={() => setUseCutout(false)}>
                 {tr.originalImg}
               </button>
             </div>
-            <span className="badge">
-              {item.analysisSource === 'on-device' ? tr.onDeviceEngine : 'Gemini Vision'}
-            </span>
+            <div className="row">
+              <button className="btn btn-secondary btn-sm" onClick={handleDownloadStudio}>
+                <Download size={13} />
+                {lang === 'ar' ? 'حفظ صورة استوديو' : 'Save Studio JPG'}
+              </button>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={handleAiStudio}
+                disabled={studioBusy}
+              >
+                {studioBusy ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                {lang === 'ar' ? 'تصوير استوديو AI' : 'AI Studio'}
+              </button>
+            </div>
           </div>
+
+          {useCutout && !aiEnhanced && (
+            <div className="field">
+              <div className="row-between">
+                <label className="field-label">
+                  {lang === 'ar' ? 'قوة عزل الخلفية (اسحب لضبط الحواف)' : 'Cutout Strength'}
+                </label>
+                <span className="subtle">{sensitivity}%</span>
+              </div>
+              <input
+                type="range"
+                min={15}
+                max={90}
+                value={sensitivity}
+                onChange={(e) => void handleTuneSensitivity(Number(e.target.value))}
+                style={{ accentColor: 'var(--accent)' }}
+              />
+            </div>
+          )}
+
+          {studioMsg && <div className="notice notice-accent">{studioMsg}</div>}
+          {!aiConnected && (
+            <span className="subtle">
+              {lang === 'ar'
+                ? 'لتحسين عزل الصور الصعبة (مثل الملابس على سرير أو ممسوكة باليد)، اضبط مؤشر قوة العزل أو أضف مفتاح Gemini API في الإعدادات.'
+                : 'Adjust the cutout slider for tricky backgrounds, or add a Gemini API key in Settings for full AI studio re-photography.'}
+            </span>
+          )}
 
           <div className="field">
             <label className="field-label">{lang === 'ar' ? 'اسم القطعة' : 'Piece Name'}</label>

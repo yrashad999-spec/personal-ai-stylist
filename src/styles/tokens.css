@@ -99,3 +99,29 @@ html[lang='en'] {
   --font-body: var(--font-en);
   --font-display: var(--font-en-display);
 }
+
+/* Seamless Garment Studio Backdrop Modes */
+:root,
+[data-studio='white'] {
+  --studio-bg: #ffffff;
+  --studio-border: rgba(24, 22, 20, 0.08);
+  --studio-shadow: drop-shadow(0 12px 20px rgba(20, 16, 12, 0.14)) drop-shadow(0 3px 6px rgba(20, 16, 12, 0.08));
+}
+[data-studio='beige'] {
+  --studio-bg: #ede5d8;
+  --studio-border: rgba(59, 40, 30, 0.1);
+  --studio-shadow: drop-shadow(0 12px 20px rgba(42, 30, 18, 0.16)) drop-shadow(0 3px 6px rgba(42, 30, 18, 0.09));
+}
+[data-studio='ivory'] {
+  --studio-bg: #f6f2ea;
+  --studio-border: rgba(42, 34, 24, 0.09);
+  --studio-shadow: drop-shadow(0 12px 20px rgba(28, 22, 16, 0.14)) drop-shadow(0 3px 6px rgba(28, 22, 16, 0.08));
+}
+[data-studio='original'] {
+  --studio-bg: var(--garment-stage);
+  --studio-border: var(--border);
+  --studio-shadow: none;
+}
+[data-studio-shadow='off'] {
+  --studio-shadow: none;
+}

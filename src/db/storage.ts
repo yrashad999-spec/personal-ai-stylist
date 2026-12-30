@@ -245,10 +245,14 @@ export const DEFAULT_AI_SETTINGS: AppAISettings = {
   autoRemoveBg: true,
   autoDetectDuplicates: true,
   enableHighQualityAnalysis: true,
+  studioBackdrop: 'white',
+  studioShadow: true,
+  autoAiStudio: false,
 };
 
 export async function loadAISettings(): Promise<AppAISettings> {
-  return getMeta<AppAISettings>('aiSettings', DEFAULT_AI_SETTINGS);
+  const saved = await getMeta<Partial<AppAISettings>>('aiSettings', {});
+  return { ...DEFAULT_AI_SETTINGS, ...saved };
 }
 
 export async function saveAISettings(settings: AppAISettings): Promise<void> {

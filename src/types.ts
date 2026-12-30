@@ -1,5 +1,6 @@
 export type Language = 'ar' | 'en';
 export type ThemeMode = 'dark' | 'light';
+export type StudioBackdrop = 'white' | 'beige' | 'ivory' | 'original';
 export type Season = 'winter' | 'summer' | 'all';
 export type ItemSeason = 'winter' | 'summer' | 'all';
 
@@ -130,6 +131,9 @@ export interface WardrobeItem {
   originalImage: string;   // data URL (resized cleanly)
   cutoutImage: string;     // background-removed PNG/WebP data URL
   useCutout: boolean;
+  studioBackdrop?: StudioBackdrop;
+  cutoutSensitivity?: number;
+  aiStudioEnhanced?: boolean;
   primaryColor: GarmentColor;
   secondaryColors: GarmentColor[];
   cut: GarmentCut;
@@ -278,4 +282,7 @@ export interface AppAISettings {
   autoRemoveBg: boolean;
   autoDetectDuplicates: boolean;
   enableHighQualityAnalysis: boolean;
+  studioBackdrop: StudioBackdrop;
+  studioShadow: boolean;
+  autoAiStudio: boolean;
 }

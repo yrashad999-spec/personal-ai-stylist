@@ -220,14 +220,61 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </button>
         </div>
 
-        <div className="col" style={{ gap: 6 }}>
+        <div className="col" style={{ gap: 10 }}>
+          <div className="field">
+            <label className="field-label">
+              {lang === 'ar' ? 'خلفية الاستوديو الافتراضية لعرض القطع' : 'Default Studio Backdrop for Garments'}
+            </label>
+            <div className="studio-picker">
+              {[
+                { id: 'white', hex: '#FFFFFF', ar: 'أبيض استوديو نقي', en: 'Pure White' },
+                { id: 'beige', hex: '#EDE5D8', ar: 'بيج استوديو دافئ', en: 'Warm Beige' },
+                { id: 'ivory', hex: '#F6F2EA', ar: 'عاجي ناعم', en: 'Soft Ivory' },
+                { id: 'original', hex: '#1F1D1A', ar: 'الأصلية', en: 'Original' },
+              ].map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={`studio-swatch-btn ${(aiSettings.studioBackdrop || 'white') === b.id ? 'active' : ''}`}
+                  onClick={() =>
+                    onUpdateAiSettings({
+                      ...aiSettings,
+                      studioBackdrop: b.id as AppAISettings['studioBackdrop'],
+                    })
+                  }
+                >
+                  <span className="studio-dot" style={{ background: b.hex }} />
+                  <span>{lang === 'ar' ? b.ar : b.en}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <label className="row" style={{ cursor: 'pointer', fontSize: '0.84rem' }}>
             <input
               type="checkbox"
               checked={aiSettings.autoRemoveBg}
               onChange={(e) => onUpdateAiSettings({ ...aiSettings, autoRemoveBg: e.target.checked })}
             />
-            {lang === 'ar' ? 'إزالة خلفية الصور تلقائيًا عند الرفع' : 'Automatically remove backgrounds on upload'}
+            {lang === 'ar' ? 'إزالة خلفية الصور وعزل القطعة تلقائيًا عند الرفع' : 'Automatically isolate garment on upload'}
+          </label>
+          <label className="row" style={{ cursor: 'pointer', fontSize: '0.84rem' }}>
+            <input
+              type="checkbox"
+              checked={aiSettings.studioShadow !== false}
+              onChange={(e) => onUpdateAiSettings({ ...aiSettings, studioShadow: e.target.checked })}
+            />
+            {lang === 'ar' ? 'إضافة ظل استوديو ناعم يجعل القطعة تبدو طائرة باحترافية' : 'Add soft studio shadow for floating product look'}
+          </label>
+          <label className="row" style={{ cursor: 'pointer', fontSize: '0.84rem' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(aiSettings.autoAiStudio)}
+              onChange={(e) => onUpdateAiSettings({ ...aiSettings, autoAiStudio: e.target.checked })}
+            />
+            {lang === 'ar'
+              ? 'إعادة تصوير القطعة باستوديو Gemini تلقائيًا عند الرفع (يتطلب مفتاح API)'
+              : 'Auto re-photograph garments with Gemini Studio on upload (requires API key)'}
           </label>
           <label className="row" style={{ cursor: 'pointer', fontSize: '0.84rem' }}>
             <input

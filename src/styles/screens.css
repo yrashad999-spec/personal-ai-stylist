@@ -365,24 +365,32 @@
 .garment-media {
   position: relative;
   aspect-ratio: 4 / 5;
-  background: var(--garment-stage);
+  background: var(--studio-bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 18px;
   overflow: hidden;
+  transition: background var(--dur) var(--ease);
 }
 .garment-media img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: var(--studio-shadow);
+  transition: transform 260ms var(--ease);
+}
+.garment-card:hover .garment-media img:not(.cover) {
+  transform: scale(1.03);
 }
 .garment-media img.cover {
   object-fit: cover;
   padding: 0;
+  filter: none;
 }
 .garment-media.no-pad {
   padding: 0;
+  background: var(--garment-stage);
 }
 .garment-meta {
   padding: 10px 12px 12px;
@@ -413,6 +421,40 @@
   box-shadow: 0 2px 6px rgba(0,0,0,0.28);
 }
 
+/* Studio Backdrop Picker */
+.studio-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 4px 6px;
+  flex-wrap: wrap;
+}
+.studio-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all var(--dur) var(--ease);
+}
+.studio-swatch-btn.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.studio-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(24, 22, 20, 0.25);
+  flex-shrink: 0;
+}
+
 /* Editorial Outfit Lookbook Card */
 .lookbook-card {
   background: var(--surface);
@@ -428,22 +470,23 @@
   box-shadow: var(--shadow-md);
 }
 .lookbook-canvas {
-  background: var(--garment-stage);
+  background: var(--studio-bg);
   padding: 16px;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  grid-auto-rows: 112px;
+  grid-auto-rows: 118px;
   gap: 10px;
   position: relative;
+  transition: background var(--dur) var(--ease);
 }
 .lookbook-slot {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: 1px solid var(--studio-border);
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 8px;
   overflow: hidden;
   position: relative;
 }
@@ -451,6 +494,7 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: var(--studio-shadow);
 }
 .lookbook-score-pill {
   position: absolute;
@@ -464,6 +508,7 @@
   border-radius: var(--radius-pill);
   font-size: 0.78rem;
   font-weight: 700;
+  z-index: 2;
 }
 .lookbook-acc-strip {
   display: flex;
@@ -474,21 +519,22 @@
   overflow-x: auto;
 }
 .lookbook-acc-thumb {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-border);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
+  padding: 5px;
   flex-shrink: 0;
 }
 .lookbook-acc-thumb img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: var(--studio-shadow);
 }
 .lookbook-body {
   padding: 15px 16px;
@@ -656,7 +702,11 @@
 }
 .slot-card.filled {
   border-style: solid;
-  border-color: var(--border);
+  border-color: var(--studio-border);
+  background: var(--studio-bg);
+}
+.slot-card.filled .subtle {
+  color: #6b6358;
 }
 .slot-card.selected,
 .slot-card.drop-target {
@@ -664,10 +714,15 @@
   border-style: solid;
   background: var(--accent-soft);
 }
+.slot-card.filled.selected {
+  background: var(--studio-bg);
+  box-shadow: 0 0 0 2px var(--accent);
+}
 .slot-card img {
   width: 100%;
   height: 92px;
   object-fit: contain;
+  filter: var(--studio-shadow);
 }
 .slot-remove {
   position: absolute;

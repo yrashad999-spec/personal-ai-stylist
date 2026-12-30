@@ -102,14 +102,16 @@ export default function App() {
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
   }, []);
 
-  // Sync HTML dir, lang, theme
+  // Sync HTML dir, lang, theme, and global studio backdrop
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-studio', aiSettings.studioBackdrop || 'white');
+    document.documentElement.setAttribute('data-studio-shadow', aiSettings.studioShadow === false ? 'off' : 'on');
     const meta = document.getElementById('theme-color-meta');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#0F0E0D' : '#F8F5F0');
-  }, [lang, theme]);
+  }, [lang, theme, aiSettings.studioBackdrop, aiSettings.studioShadow]);
 
   const loadUserWorkspace = useCallback(async (profile: UserProfile) => {
     const [uItems, uOutfits] = await Promise.all([
@@ -437,6 +439,9 @@ export default function App() {
               lang={lang}
               season={season}
               items={items}
+              aiSettings={aiSettings}
+              serverAiConfigured={serverAiConfigured}
+              onUpdateAiSettings={handleUpdateAiSettings}
               onNavigate={setScreen}
               onUpdateItem={handleUpdateItem}
               onDeleteItem={handleDeleteItem}
@@ -449,6 +454,7 @@ export default function App() {
               existingItems={items}
               aiSettings={aiSettings}
               serverAiConfigured={serverAiConfigured}
+              onUpdateAiSettings={handleUpdateAiSettings}
               onSaveBatch={handleSaveItemsBatch}
               onDoneNavigate={() => setScreen('wardrobe')}
             />

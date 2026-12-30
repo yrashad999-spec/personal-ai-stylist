@@ -1,15 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { CATEGORIES } from '../data/categories';
 import { t } from '../i18n/translations';
-import { CategoryId, Language, ScreenId, Season, WardrobeItem } from '../types';
+import { AppAISettings, CategoryId, Language, ScreenId, Season, StudioBackdrop, WardrobeItem } from '../types';
 import { GarmentCard } from './GarmentCard';
 import { ItemEditModal } from './ItemEditModal';
+import { StudioBackdropPicker } from './StudioBackdropPicker';
 import { Camera, Search } from 'lucide-react';
 
 interface WardrobeScreenProps {
   lang: Language;
   season: Season;
   items: WardrobeItem[];
+  aiSettings: AppAISettings;
+  serverAiConfigured: boolean;
+  onUpdateAiSettings: (s: AppAISettings) => void;
   onNavigate: (s: ScreenId) => void;
   onUpdateItem: (item: WardrobeItem) => void;
   onDeleteItem: (itemId: string) => void;
@@ -19,6 +23,9 @@ export const WardrobeScreen: React.FC<WardrobeScreenProps> = ({
   lang,
   season,
   items,
+  aiSettings,
+  serverAiConfigured,
+  onUpdateAiSettings,
   onNavigate,
   onUpdateItem,
   onDeleteItem,
@@ -26,8 +33,8 @@ export const WardrobeScreen: React.FC<WardrobeScreenProps> = ({
   const tr = t(lang);
   const [selectedCat, setSelectedCat] = useState<'all' | 'pending' | CategoryId>('all');
   const [query, setQuery] = useState('');
-  const [showCutout, setShowCutout] = useState(true);
   const [editing, setEditing] = useState<WardrobeItem | null>(null);
+  const showCutout = aiSettings.studioBackdrop !== 'original';
 
   const pendingCount = useMemo(() => items.filter((i) => i.needsConfirmation).length, [items]);
 
@@ -62,15 +69,15 @@ export const WardrobeScreen: React.FC<WardrobeScreenProps> = ({
             {filtered.length} / {items.length} {tr.piecesCount}
           </span>
         </div>
-        <div className="row">
-          <div className="season-seg">
-            <button className={showCutout ? 'active' : ''} onClick={() => setShowCutout(true)}>
-              {tr.cutoutImg}
-            </button>
-            <button className={!showCutout ? 'active' : ''} onClick={() => setShowCutout(false)}>
-              {tr.originalImg}
-            </button>
-          </div>
+        <div className="row-wrap">
+          <StudioBackdropPicker
+            value={aiSettings.studioBackdrop || 'white'}
+            lang={lang}
+            includeOriginal
+            onChange={(studioBackdrop: StudioBackdrop) =>
+              onUpdateAiSettings({ ...aiSettings, studioBackdrop })
+            }
+          />
           <button className="btn btn-primary btn-sm" onClick={() => onNavigate('add')}>
             <Camera size={14} />
             {tr.addPiece}
@@ -169,6 +176,8 @@ export const WardrobeScreen: React.FC<WardrobeScreenProps> = ({
         <ItemEditModal
           item={editing}
           lang={lang}
+          aiSettings={aiSettings}
+          serverAiConfigured={serverAiConfigured}
           onClose={() => setEditing(null)}
           onSave={onUpdateItem}
           onDelete={onDeleteItem}

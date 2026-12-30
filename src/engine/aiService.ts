@@ -1,5 +1,6 @@
 import { CATEGORY_MAP } from '../data/categories';
-import { AppAISettings, CategoryId, GarmentCut, GarmentFabric, GarmentPattern, ItemSeason, Language, Outfit, StyleSchoolId, WardrobeItem } from '../types';
+import { STUDIO_BACKDROP_MAP } from '../data/studio';
+import { AppAISettings, CategoryId, GarmentCut, GarmentFabric, GarmentPattern, ItemSeason, Language, Outfit, StudioBackdrop, StyleSchoolId, WardrobeItem } from '../types';
 import { mapHexToGarmentColor } from './colorTheory';
 import { AnalyzedDraft } from './imageAnalysis';
 
@@ -235,3 +236,65 @@ export async function generateVirtualTryOn(
     note: textPart?.text || '',
   };
 }
+
+/**
+ * AI Studio Product Photo: Uses Gemini image generation (when API key is set)
+ * to re-photograph a single garment floating/laid flat on a 100% seamless pure white
+ * or warm beige studio background with zero clutter while preserving exact garment details.
+ */
+export async function generateStudioProductPhoto(
+  imageDataUrl: string,
+  backdrop: StudioBackdrop,
+  settings: AppAISettings,
+  serverAiConfigured: boolean
+): Promise<string> {
+  const bMeta = STUDIO_BACKDROP_MAP[backdrop === 'original' ? 'white' : backdrop];
+  const instruction = `Transform this photo into an ultra-clean luxury menswear e-commerce studio product photograph. Isolate ONLY the single main clothing garment/shoe/accessory so it appears neatly centered, smoothed, and laid flat (or subtle ghost-mannequin floating 3D volume) on a 100% solid seamless ${bMeta.promptColor} background with zero texture, zero room details, zero hands, zero people, zero floor clutter, and zero hangers. Add only a very soft subtle natural contact shadow directly underneath the garment so it looks professionally photographed in a high-fashion studio. Preserve 100% exact original garment color, collar shape, buttons, zippers, pockets, stitching, fabric texture, and pattern with zero redesign, zero added text, and zero logos.`;
+
+  if (settings.useServerProxy && serverAiConfigured) {
+    const res = await fetch('/api/ai/studio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: imageDataUrl, instruction }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'STUDIO_AI_FAILED');
+    return data.imageDataUrl;
+  }
+
+  if (!settings.geminiApiKey.trim()) {
+    throw new Error('NO_API_KEY');
+  }
+
+  const m = imageDataUrl.match(/^data:([^;]+);base64,/);
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${encodeURIComponent(
+    settings.geminiApiKey.trim()
+  )}`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: instruction },
+            {
+              inlineData: {
+                mimeType: m ? m[1] : 'image/jpeg',
+                data: imageDataUrl.replace(/^data:[^;]+;base64,/, ''),
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+  const imgPart = data?.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData?.data);
+  if (!imgPart) throw new Error('NO_IMAGE_RETURNED');
+  return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+}
+

@@ -188,6 +188,43 @@ Use formality 1 (very casual) to 5 (black tie/formal). Language hint: ${lang || 
     }
   }
 
+  // Server-side protected Gemini proxy for AI Studio flat-lay / floating product photography
+  if (pathname === '/api/ai/studio' && req.method === 'POST') {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return sendJson(res, 503, { error: 'SERVER_AI_NOT_CONFIGURED' });
+    }
+    try {
+      const { imageBase64, instruction } = await readJsonBody(req, 15 * 1024 * 1024);
+      if (!imageBase64) return sendJson(res, 400, { error: 'MISSING_IMAGE' });
+      const data = await callGemini(apiKey, 'gemini-2.0-flash-exp-image-generation', {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: String(instruction || 'Recreate this single menswear garment isolated cleanly on a pure solid white studio background.') },
+              {
+                inlineData: {
+                  mimeType: 'image/jpeg',
+                  data: String(imageBase64).replace(/^data:[^;]+;base64,/, ''),
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+      });
+      const imgPart = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+      if (!imgPart) return sendJson(res, 502, { error: 'NO_IMAGE_RETURNED' });
+      return sendJson(res, 200, {
+        imageDataUrl: `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`,
+        provider: 'gemini-server',
+      });
+    } catch (err) {
+      return sendJson(res, err.status || 500, { error: err.message });
+    }
+  }
+
   // Static PWA serving
   const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
   let filePath = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
