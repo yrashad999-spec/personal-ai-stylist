@@ -1,4 +1,4 @@
-const CACHE_NAME = 'personal-ai-stylist-v1';
+const CACHE_NAME = 'personal-ai-stylist-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
